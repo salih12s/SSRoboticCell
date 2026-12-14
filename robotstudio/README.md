@@ -6,12 +6,12 @@
 
 Arşiv, RobotStudio 2026 projesinin inceleme kopyasıdır. Aynı klasör yapısında çıkarın. **M6/Station** altında istasyon tanımı ile sekiz veri dosyası, **M6/User Files** altında 18 adet proje kütüphanesi bulunur.
 
-| Grup | Kütüphaneler |
+| Grup | Parçalar ve görevleri |
 |---|---|
-| CNC04 | Cabinet, Door, JawFixed, JawMoving, Rails, Shuttle, Spindle |
-| Besleme ve çıkış | CV01, Outfeed04 |
-| Kalite ve parçalar | QC05_Vision, RAW, OK, NOK, Samples |
-| Hücre ve durum göstergeleri | Deck4, PP_IndustrialCell, BeaconGo, BeaconWait |
+| CNC04 | Makine gövdesi, kapı, sabit ve hareketli çeneler, raylar, kızak ve iş mili |
+| Besleme ve çıkış | Giriş konveyörü ve çıkış hattı |
+| Kalite ve parçalar | Kontrol istasyonu, ham parça, sağlam ve hatalı parçalar ile örnek parça grubu |
+| Hücre ve durum göstergeleri | Hücre tabanı, hücre mantığı, çalışma ve bekleme lambaları |
 
 ## İnceleme sırası
 

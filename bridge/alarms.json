@@ -1,0 +1,5 @@
+{
+ "PLC":{"10":"Bağlantı veya kalp atışı kayboldu","20":"Hücre arıza bildirdi","21":"Hazır, meşgul ve bitti sinyalleri çelişiyor","22":"Parça sayaçları geçerli aralığın dışında","30":"Başlatma onayı gecikti veya erken bitiş geldi","31":"Çevrim yarıda kaldı veya süre aşıldı","99":"Geçersiz PLC durumu"},
+ "ABB":{"10":"Robot başlangıç konumunda değil","11":"Parça algılanmadı","12":"Kavrama konumu doğrulanamadı","13":"Parçanın tutucuya bağlanması gecikti","14":"Taşıma sırasında parça kaybı","15":"Bırakma konumu veya yuva geri bildirimi doğrulanamadı","16":"Parçanın bırakılması gecikti","17":"Yeni parça besleme süresi aşıldı","18":"İstasyon meşgul veya bant boş değil","19":"Beklenmeyen RAPID hatası"},
+ "GRIP":{"1":"Tutucu sinyalleri çelişiyor","2":"Tutucu geri bildirimi gecikti","3":"Tutucu giriş çıkış hatası","4":"Tutucu hareketi kesildi veya geçiş tamamlanmadı","5":"Tutucu komut hatası"}
+}

@@ -1,0 +1,143 @@
+FUNCTION_BLOCK "FB_M6"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+VAR_INPUT
+    HmiStart : Bool;
+    HmiReset : Bool;
+    LinkValid : Bool;
+    Heartbeat : Bool;
+    CellReady : Bool;
+    CellBusy : Bool;
+    CellDone : Bool;
+    CellFault : Bool;
+    CountOK : Int;
+    CountNOK : Int;
+END_VAR
+VAR_OUTPUT
+    StartReq : Bool;
+    Ready : Bool;
+    Busy : Bool;
+    Done : Bool;
+    Fault : Bool;
+    Connected : Bool;
+    FaultCode : Int;
+    Total : Int;
+    StateNo : Int;
+END_VAR
+VAR
+    StepMem : Int := 0;
+    ErrorMem : Int := 0;
+    LastBeat : Bool;
+    SeenBeat : Bool;
+    PrevStart : Bool;
+    PrevReset : Bool;
+    Armed : Bool;
+    Watchdog : TON_TIME;
+    AckTimer : TON_TIME;
+    RunTimer : TON_TIME;
+END_VAR
+VAR_TEMP
+    CalcTotal : Int;
+    CalcConnected : Bool;
+    CalcReady : Bool;
+    Pulse : Bool;
+    ResetPulse : Bool;
+    Changed : Bool;
+    ValidCount : Bool;
+END_VAR
+BEGIN
+    #CalcTotal := -1; #Pulse := #HmiStart AND NOT #PrevStart AND #Armed;
+    #ResetPulse := #HmiReset AND NOT #PrevReset;
+    #PrevStart := #HmiStart;
+    #PrevReset := #HmiReset;
+    #Changed := #Heartbeat <> #LastBeat;
+    #LastBeat := #Heartbeat;
+    IF NOT #LinkValid THEN
+        #SeenBeat := FALSE;
+    ELSIF #Changed THEN
+        #SeenBeat := TRUE;
+    END_IF;
+    #Watchdog.TON(IN := #LinkValid AND NOT #Changed, PT := T#3s);
+    #CalcConnected := #LinkValid AND #SeenBeat AND NOT #Watchdog.Q;
+    #AckTimer.TON(IN := #StepMem = 20, PT := T#5s);
+    #RunTimer.TON(IN := #StepMem = 30, PT := T#20m);
+    #ValidCount := (#CountOK >= 0) AND (#CountOK <= 30) AND (#CountNOK >= 0) AND (#CountNOK <= 30);
+    IF #ValidCount THEN
+        #CalcTotal := #CountOK + #CountNOK;
+        #ValidCount := #CalcTotal <= 30;
+    ELSE
+        #CalcTotal := -1;
+    END_IF;
+    IF NOT #CalcConnected THEN
+        IF (#StepMem <> 0) OR #Watchdog.Q THEN
+            #ErrorMem := 10;
+        END_IF;
+    ELSIF #CellFault THEN
+        #ErrorMem := 20;
+    ELSIF (#CellBusy AND #CellDone) OR (#CellReady AND (#CellBusy OR #CellDone)) THEN
+        #ErrorMem := 21;
+    ELSIF NOT #ValidCount THEN
+        #ErrorMem := 22;
+    ELSIF (#StepMem = 90) AND #ResetPulse AND NOT #HmiStart AND NOT #CellBusy AND NOT #CellDone THEN
+        #ErrorMem := 0;
+        #StepMem := 0;
+    END_IF;
+    IF #ErrorMem = 0 THEN
+        CASE #StepMem OF
+            0:
+                IF #CalcConnected AND #CellReady AND NOT #HmiStart AND NOT #HmiReset AND (#CalcTotal = 0) THEN
+                    #StepMem := 10;
+                END_IF;
+            10:
+                IF NOT #CellReady OR (#CalcTotal <> 0) THEN
+                    #StepMem := 0;
+                ELSIF #Pulse AND NOT #HmiReset THEN
+                    #StepMem := 20;
+                END_IF;
+            20:
+                IF #CellBusy THEN
+                    #StepMem := 30;
+                ELSIF #AckTimer.Q OR #CellDone THEN
+                    #ErrorMem := 30;
+                END_IF;
+            30:
+                IF #CellDone AND (#CalcTotal = 30) THEN
+                    #StepMem := 40;
+                ELSIF NOT #CellBusy OR #RunTimer.Q THEN
+                    #ErrorMem := 31;
+                END_IF;
+            40:
+                IF #ResetPulse AND NOT #HmiStart AND NOT #CellBusy AND NOT #CellDone AND (#CalcTotal = 0) THEN
+                    #StepMem := 0;
+                END_IF;
+            90:
+                #ErrorMem := 99;
+            ELSE
+                #ErrorMem := 99;
+        END_CASE;
+    END_IF;
+    IF #ErrorMem <> 0 THEN
+        #StepMem := 90;
+    END_IF;
+    #CalcReady := #StepMem = 10;
+    #Armed := #CalcReady AND NOT #HmiStart AND NOT #HmiReset;
+    #StartReq := (#StepMem = 20) AND #CalcConnected;
+    #Busy := #StepMem = 30;
+    #Done := #StepMem = 40;
+    #Fault := #StepMem = 90;
+    #StateNo := #StepMem;
+    #FaultCode := #ErrorMem;
+    #Total := #CalcTotal;
+    #Connected := #CalcConnected;
+    #Ready := #CalcReady;
+END_FUNCTION_BLOCK
+
+DATA_BLOCK "DB_M6"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+"FB_M6"
+BEGIN
+END_DATA_BLOCK
+
+
+

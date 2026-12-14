@@ -1,0 +1,595 @@
+MODULE PickPlaceControl
+    LOCAL CONST num AckLimit := 2;
+    LOCAL CONST speeddata PPApproachSpeed := [250,300,100,100];
+    LOCAL CONST num FaultNotHome := 10;
+    LOCAL CONST num FaultPartMissing := 11;
+    LOCAL CONST num FaultGripGeometry := 12;
+    LOCAL CONST num FaultAttachTimeout := 13;
+    LOCAL CONST num FaultPartLost := 14;
+    LOCAL CONST num FaultPlaceGeometry := 15;
+    LOCAL CONST num FaultDetachTimeout := 16;
+    LOCAL CONST num FaultRefillTimeout := 17;
+    LOCAL CONST num FaultBusy := 18;
+    LOCAL CONST num FaultUnexpected := 19;
+    LOCAL VAR errnum ERR_PICKPLACE := -1;
+
+    ! Step: 0 ready, 1 initialize, 2 pick, 3 transfer, 4 place, 5 return.
+    PERS num ppStep := 0;
+    PERS num ppFault := 0;
+    PERS num ppFaultStep := 0;
+    PERS num ppCycles := 30;
+
+    CONST robtarget mOut := [[582.3444,0,331],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget mOutHigh := [[582.3444,0,451],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    PERS num qcOK := 25;
+    PERS num qcNOK := 5;
+    VAR bool qcReject;
+    VAR robtarget qcDrop;
+    VAR robtarget qcHigh;
+    PROC RunLot30()
+        VAR bool expired;
+        IF ppFault <> 0 OR ppStep <> 0 RETURN;
+        Initialize;
+        ppCycles := 0;
+        qcOK := 0;
+        qcNOK := 0;
+        FOR itemNo FROM 1 TO 30 DO
+            WaitDI diPPPickPresent,1\MaxTime:=10\TimeFlag:=expired;
+            IF expired THEN
+                PPFail FaultPartMissing,"M5 supply timeout";
+            ENDIF
+            WaitDI diCVRunning,0\MaxTime:=AckLimit\TimeFlag:=expired;
+            IF expired OR DInput(diCVEntry) <> 0 THEN
+                PPFail FaultBusy,"M5 belt not clear";
+            ENDIF
+            PickPart;
+            TransferPart;
+            PlacePart;
+            ppStep := 6;
+            MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+            IF NOT PPAt(pTransfer,wobj0) OR DInput(diPPAttached)<>0 OR DInput(diGripperOpened)<>1 OR DInput(diPPPlacePresent)<>1 THEN
+                PPFail FaultBusy,"M5 arm or fixture not ready";
+            ENDIF
+            SetDO doPPRefill,1;
+            WaitDI diPPPlacePresent,0\MaxTime:=3\TimeFlag:=expired;
+            SetDO doPPRefill,0;
+            IF expired THEN
+                PPFail FaultRefillTimeout,"M5 vise failed to leave";
+            ENDIF
+            WaitDI diPPPlacePresent,1\MaxTime:=20\TimeFlag:=expired;
+            IF expired OR DInput(diPPPickPresent)<>0 OR DInput(diPPAttached)<>0 THEN
+                PPFail FaultRefillTimeout,"M5 no released product";
+            ENDIF
+            UnloadCNC;
+            ppStep := 8;
+            PPCheckHolding;
+            MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+            PPCheckHolding;
+            MoveJ mOutHigh,v500,fine,Servo\WObj:=wobj0;
+            PPCheckHolding;
+            IF DInput(diVisionOK)+DInput(diVisionNOK)+DInput(diBinOK)+DInput(diBinNOK)<>0 THEN
+                PPFail FaultBusy,"M5 stale sensor";
+            ENDIF
+            StoreFinished;
+            InspectPart;
+            TakeQC;
+            SortQC;
+            SetDO doPPRefill,1;
+            WaitDI diPPPlacePresent,0\MaxTime:=AckLimit\TimeFlag:=expired;
+            SetDO doPPRefill,0;
+            IF expired THEN
+                PPFail FaultRefillTimeout,"M5 output blocked";
+            ENDIF
+            ReturnHome;
+            IF qcReject THEN
+                Incr qcNOK;
+            ELSE
+                Incr qcOK;
+            ENDIF
+            Incr ppCycles;
+            TPWrite "M5 stored"\Num:=ppCycles;
+        ENDFOR
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC UnloadCNC()
+        VAR bool expired;
+        ppStep := 7;
+        WaitDI diPPPlacePresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPartMissing,"M5 CNC empty";
+        ENDIF
+        IF DInput(diPPPickPresent) <> 0 OR DInput(diPPAttached) <> 0 THEN
+            PPFail FaultBusy,"PP delivery or tool already occupied";
+        ENDIF
+        MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+        MoveJ pPlaceApproach,v1000,fine,Servo\WObj:=wobjPlace;
+        MoveL pPlace,PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        WaitUntil PPAt(pPlace,wobjPlace)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultGripGeometry,"PP pick pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPGripAligned,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(pPlace,wobjPlace) = FALSE OR DInput(diPPPlacePresent) <> 1 THEN
+            PPFail FaultGripGeometry,"PP grip pose or blank geometry invalid";
+        ENDIF
+        GripperClose;
+        IF DInput(diPPGripAligned) <> 1 OR DInput(diGripperClosed) <> 1 OR
+           DInput(diGripperOpened) <> 0 THEN
+            PPFail FaultGripGeometry,"PP grip lost or gripper feedback invalid";
+        ENDIF
+        SetDO doPPAttach,1;
+        WaitDI diPPAttached,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPAttach,0;
+        IF expired THEN
+            PPFail FaultAttachTimeout,"PP attach acknowledgement timeout";
+        ENDIF
+        MoveL pPlaceRetract,PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        WaitDI diPPPlacePresent,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR DInput(diPPGripAligned) <> 1 THEN
+            PPFail FaultPartLost,"PP blank did not follow the tool out of CNC";
+        ENDIF
+        PPCheckHolding;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC StoreFinished()
+        VAR bool expired;
+        ppStep := 9;
+        MoveL mOut,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        WaitUntil PPAt(mOut,wobj0)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPlaceGeometry,"PP place pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPPlacePresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(mOut,wobj0) = FALSE THEN
+            PPFail FaultPlaceGeometry,"PP release pose or nest geometry invalid";
+        ENDIF
+        PPCheckHolding;
+        GripperOpen;
+        IF DInput(diPPPlacePresent) <> 1 OR DInput(diGripperOpened) <> 1 OR
+           DInput(diGripperClosed) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP open confirmation or release geometry lost";
+        ENDIF
+        SetDO doPPDetach,1;
+        WaitDI diPPAttached,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPDetach,0;
+        IF expired THEN
+            PPFail FaultDetachTimeout,"PP detach acknowledgement timeout";
+        ENDIF
+        MoveL mOutHigh,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        IF DInput(diPPPlacePresent) <> 1 OR DInput(diPPAttached) <> 0 OR
+           DInput(diPPGripAligned) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP blank did not stay in the place nest";
+        ENDIF
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL FUNC bool QCRouteOK()
+        IF qcReject THEN
+            RETURN DInput(diBinNOK)=1 AND DInput(diBinOK)=0;
+        ENDIF
+        RETURN DInput(diBinOK)=1 AND DInput(diBinNOK)=0;
+    ENDFUNC
+
+    LOCAL PROC InspectPart()
+        VAR bool expired;
+        ppStep := 10;
+        IF NOT PPAt(mOutHigh,wobj0) OR DInput(diPPAttached)<>0 OR DInput(diGripperOpened)<>1 THEN
+            PPFail FaultBusy,"M5 inspection area blocked";
+        ENDIF
+        WaitUntil DInput(diVisionOK)+DInput(diVisionNOK)=1\MaxTime:=3\TimeFlag:=expired;
+        IF expired OR DInput(diPPPlacePresent)<>1 THEN
+            PPFail FaultBusy,"M5 missing or ambiguous result";
+        ENDIF
+        qcReject := DInput(diVisionNOK)=1;
+        WaitTime 0.60;
+        IF DInput(diVisionOK)+DInput(diVisionNOK)<>1 OR (DInput(diVisionNOK)=1)<>qcReject OR DInput(diPPPlacePresent)<>1 THEN
+            PPFail FaultBusy,"M5 unstable result";
+        ENDIF
+    ENDPROC
+
+    LOCAL PROC TakeQC()
+        VAR bool expired;
+        ppStep := 11;
+        WaitDI diPPPlacePresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPartMissing,"M5 inspection nest empty";
+        ENDIF
+        IF DInput(diPPPickPresent) <> 0 OR DInput(diPPAttached) <> 0 THEN
+            PPFail FaultBusy,"PP delivery or tool already occupied";
+        ENDIF
+        MoveL mOut,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        WaitUntil PPAt(mOut,wobj0)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultGripGeometry,"PP pick pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPGripAligned,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(mOut,wobj0) = FALSE OR DInput(diPPPlacePresent) <> 1 THEN
+            PPFail FaultGripGeometry,"PP grip pose or blank geometry invalid";
+        ENDIF
+        GripperClose;
+        IF DInput(diPPGripAligned) <> 1 OR DInput(diGripperClosed) <> 1 OR
+           DInput(diGripperOpened) <> 0 THEN
+            PPFail FaultGripGeometry,"PP grip lost or gripper feedback invalid";
+        ENDIF
+        SetDO doPPAttach,1;
+        WaitDI diPPAttached,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPAttach,0;
+        IF expired THEN
+            PPFail FaultAttachTimeout,"PP attach acknowledgement timeout";
+        ENDIF
+        MoveL mOutHigh,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        WaitDI diPPPlacePresent,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR DInput(diPPGripAligned) <> 1 THEN
+            PPFail FaultPartLost,"PP blank did not follow the tool off nest";
+        ENDIF
+        PPCheckHolding;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC SortQC()
+        VAR bool expired;
+        ppStep := 12;
+        IF qcReject THEN
+            qcDrop := Offs(mOut,0,-102,0);
+        ELSE
+            qcDrop := Offs(mOut,0,102,0);
+        ENDIF
+        qcHigh := Offs(qcDrop,0,0,120);
+        PPCheckHolding;
+        MoveL qcHigh,v200,fine,Servo\WObj:=wobj0;
+        PPCheckHolding;
+        MoveL qcDrop,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        WaitUntil PPAt(qcDrop,wobj0)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPlaceGeometry,"PP place pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPPlacePresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(qcDrop,wobj0) = FALSE THEN
+            PPFail FaultPlaceGeometry,"PP release pose or nest geometry invalid";
+        ENDIF
+        PPCheckHolding;
+        IF NOT QCRouteOK() THEN
+            PPFail FaultPlaceGeometry,"M5 wrong bin before release";
+        ENDIF
+        GripperOpen;
+        IF DInput(diPPPlacePresent) <> 1 OR DInput(diGripperOpened) <> 1 OR
+           DInput(diGripperClosed) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP open confirmation or release geometry lost";
+        ENDIF
+        SetDO doPPDetach,1;
+        WaitDI diPPAttached,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPDetach,0;
+        IF expired THEN
+            PPFail FaultDetachTimeout,"PP detach acknowledgement timeout";
+        ENDIF
+        MoveL qcHigh,PPApproachSpeed,fine,Servo\WObj:=wobj0;
+        IF NOT QCRouteOK() OR DInput(diPPPlacePresent) <> 1 OR DInput(diPPAttached) <> 0 OR
+           DInput(diPPGripAligned) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP blank did not stay in the place nest";
+        ENDIF
+    ERROR
+        RAISE;
+    ENDPROC
+
+    PROC PPRunOnce()
+        Initialize;
+        PPCycle;
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    PROC PPRunBatch10()
+        ! Virtual batch acceptance test. Refill is an explicit fixture reset.
+        IF ppFault <> 0 OR ppStep <> 0 THEN
+            TPWrite "PP batch inhibited: inspect fault or interrupted step";
+            RETURN;
+        ENDIF
+        ppCycles := 0;
+        Initialize;
+        FOR cycle FROM 1 TO 10 DO
+            PPCycle;
+            IF cycle < 10 THEN
+                PPRefill;
+            ENDIF
+        ENDFOR
+        TPWrite "PP batch PASS - completed cycles"\Num:=ppCycles;
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC PPCycle()
+        PickPart;
+        TransferPart;
+        PlacePart;
+        ReturnHome;
+        Incr ppCycles;
+        TPWrite "PP place verified; robot at home. Count"\Num:=ppCycles;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC Initialize()
+        PPBook;
+        PPCommandsOff;
+        IF ppFault <> 0 THEN
+            PPFail ppFault,"PP fault latched - inspect and acknowledge";
+        ENDIF
+        IF ppStep <> 0 OR DInput(diPPAttached) = 1 THEN
+            PPFail FaultBusy,"PP interrupted or holding a part";
+        ENDIF
+        IF PPAt(pHome,wobj0) = FALSE THEN
+            PPFail FaultNotHome,"PP must start at verified home";
+        ENDIF
+        ppStep := 1;
+        ConfJ \On;
+        ConfL \On;
+        GripperReset;
+        GripperOpen;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC PickPart()
+        VAR bool expired;
+        ppStep := 2;
+        WaitDI diPPPickPresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPartMissing,"PP no blank in pick fixture";
+        ENDIF
+        IF DInput(diPPPlacePresent) <> 0 OR DInput(diPPAttached) <> 0 THEN
+            PPFail FaultBusy,"PP delivery or tool already occupied";
+        ENDIF
+        MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+        MoveJ pPickApproach,v1000,fine,Servo\WObj:=wobjPick;
+        MoveL pPick,PPApproachSpeed,fine,Servo\WObj:=wobjPick;
+        WaitUntil PPAt(pPick,wobjPick)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultGripGeometry,"PP pick pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPGripAligned,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(pPick,wobjPick) = FALSE OR DInput(diPPPickPresent) <> 1 THEN
+            PPFail FaultGripGeometry,"PP grip pose or blank geometry invalid";
+        ENDIF
+        GripperClose;
+        IF DInput(diPPGripAligned) <> 1 OR DInput(diGripperClosed) <> 1 OR
+           DInput(diGripperOpened) <> 0 THEN
+            PPFail FaultGripGeometry,"PP grip lost or gripper feedback invalid";
+        ENDIF
+        SetDO doPPAttach,1;
+        WaitDI diPPAttached,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPAttach,0;
+        IF expired THEN
+            PPFail FaultAttachTimeout,"PP attach acknowledgement timeout";
+        ENDIF
+        MoveL pPickRetract,PPApproachSpeed,fine,Servo\WObj:=wobjPick;
+        WaitDI diPPPickPresent,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR DInput(diPPGripAligned) <> 1 THEN
+            PPFail FaultPartLost,"PP blank did not follow the tool out of pick";
+        ENDIF
+        PPCheckHolding;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC TransferPart()
+        ppStep := 3;
+        PPCheckHolding;
+        MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+        PPCheckHolding;
+        MoveJ pPlaceApproach,v1000,fine,Servo\WObj:=wobjPlace;
+        PPCheckHolding;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC PlacePart()
+        VAR bool expired;
+        ppStep := 4;
+        MoveL pPlace,PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        WaitUntil PPAt(pPlace,wobjPlace)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired THEN
+            PPFail FaultPlaceGeometry,"PP place pose did not settle within tolerance";
+        ENDIF
+        WaitDI diPPPlacePresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(pPlace,wobjPlace) = FALSE THEN
+            PPFail FaultPlaceGeometry,"PP release pose or nest geometry invalid";
+        ENDIF
+        PPCheckHolding;
+        GripperOpen;
+        IF DInput(diPPPlacePresent) <> 1 OR DInput(diGripperOpened) <> 1 OR
+           DInput(diGripperClosed) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP open confirmation or release geometry lost";
+        ENDIF
+        SetDO doPPDetach,1;
+        WaitDI diPPAttached,0\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPDetach,0;
+        IF expired THEN
+            PPFail FaultDetachTimeout,"PP detach acknowledgement timeout";
+        ENDIF
+        MoveL pPlaceRetract,PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        IF DInput(diPPPlacePresent) <> 1 OR DInput(diPPAttached) <> 0 OR
+           DInput(diPPGripAligned) <> 0 THEN
+            PPFail FaultPlaceGeometry,"PP blank did not stay in the place nest";
+        ENDIF
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC ReturnHome()
+        VAR bool expired;
+        ppStep := 5;
+        MoveJ pTransfer,v1000,fine,Servo\WObj:=wobj0;
+        MoveJ pHome,v1000,fine,Servo\WObj:=wobj0;
+        ! Retain the 0.8 mm pose limit; wait for measured feedback to settle.
+        WaitUntil PPAt(pHome,wobj0)\MaxTime:=AckLimit\TimeFlag:=expired;
+        IF expired OR PPAt(pHome,wobj0) = FALSE THEN
+            PPFail FaultNotHome,"PP return-home pose not verified";
+        ENDIF
+        ppStep := 0;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    PROC PPAcknowledge()
+        ! Start this routine only after inspection and a deliberate recovery.
+        ! It never moves the arm or changes the physical part attachment.
+        IF PPAt(pHome,wobj0) = FALSE OR DInput(diPPAttached) <> 0 THEN
+            TPWrite "PP acknowledge denied: empty tool at home required";
+            RETURN;
+        ENDIF
+        PPCommandsOff;
+        GripperReset;
+        ppFault := 0;
+        ppFaultStep := 0;
+        ppStep := 0;
+        TPWrite "PP acknowledged at home";
+    ENDPROC
+
+    PROC PPDryRun()
+        IF ppFault <> 0 OR ppStep <> 0 OR PPAt(pHome,wobj0) = FALSE OR DInput(diPPAttached) <> 0 THEN
+            TPWrite "PP dry run inhibited: clear fault and verify empty home";
+            RETURN;
+        ENDIF
+        PPBook;
+        ppStep := 1;
+        ConfJ \On;
+        ConfL \On;
+        GripperReset;
+        GripperOpen;
+        ppStep := 2;
+        MoveJ pTransfer,v50,fine,Servo\WObj:=wobj0;
+        MoveJ pPickApproach,v50,fine,Servo\WObj:=wobjPick;
+        MoveL Offs(pPick,0,0,30),PPApproachSpeed,fine,Servo\WObj:=wobjPick;
+        MoveL pPickRetract,PPApproachSpeed,fine,Servo\WObj:=wobjPick;
+        ppStep := 3;
+        MoveJ pTransfer,v50,fine,Servo\WObj:=wobj0;
+        MoveJ pPlaceApproach,v50,fine,Servo\WObj:=wobjPlace;
+        ppStep := 4;
+        MoveL Offs(pPlace,0,0,30),PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        MoveL pPlaceRetract,PPApproachSpeed,fine,Servo\WObj:=wobjPlace;
+        ReturnHome;
+        TPWrite "PP dry run PASS - 30 mm above contact poses";
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    PROC PPIOObserve()
+        WaitTime 0.3;
+        TPWrite "Pick present"\Num:=DInput(diPPPickPresent);
+        TPWrite "Grip aligned"\Num:=DInput(diPPGripAligned);
+        TPWrite "Attached"\Num:=DInput(diPPAttached);
+        TPWrite "Place present"\Num:=DInput(diPPPlacePresent);
+    ENDPROC
+
+    PROC PPInhibitAttachTest()
+        VAR bool expired;
+        IF ppFault <> 0 OR ppStep <> 0 OR PPAt(pHome,wobj0) = FALSE OR
+           DInput(diPPAttached) <> 0 OR DInput(diPPGripAligned) <> 0 THEN
+            TPWrite "PP negative test requires empty home and misaligned grip";
+            RETURN;
+        ENDIF
+        PPBook;
+        PPCommandsOff;
+        GripperReset;
+        GripperClose;
+        SetDO doPPAttach,1;
+        WaitDI diPPAttached,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPAttach,0;
+        IF expired = FALSE THEN
+            PPFail FaultGripGeometry,"PP FAIL - misaligned attachment accepted";
+        ENDIF
+        GripperOpen;
+        TPWrite "PP negative PASS - closed gripper misaligned";
+        TPWrite "PP negative PASS - attach feedback timed out";
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    PROC PPRefillAtHome()
+        IF ppFault <> 0 OR ppStep <> 0 THEN
+            TPWrite "PP fixture reset inhibited until recovery";
+            RETURN;
+        ENDIF
+        PPBook;
+        PPRefill;
+        TPWrite "PP virtual fixture reset PASS";
+    ERROR
+        FaultHandling;
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC PPRefill()
+        VAR bool expired;
+        IF PPAt(pHome,wobj0) = FALSE OR DInput(diPPPlacePresent) <> 1 OR
+           DInput(diPPAttached) <> 0 OR DInput(diPPPickPresent) <> 0 THEN
+            PPFail FaultBusy,"PP test fixture reset conditions invalid";
+        ENDIF
+        SetDO doPPRefill,1;
+        WaitDI diPPPickPresent,1\MaxTime:=AckLimit\TimeFlag:=expired;
+        SetDO doPPRefill,0;
+        IF expired OR DInput(diPPPlacePresent) <> 0 THEN
+            PPFail FaultRefillTimeout,"PP virtual fixture refill did not complete";
+        ENDIF
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC PPCheckHolding()
+        IF DInput(diPPAttached) <> 1 OR DInput(diPPGripAligned) <> 1 OR
+           DInput(diGripperClosed) <> 1 OR DInput(diGripperOpened) <> 0 THEN
+            PPFail FaultPartLost,"PP tool no longer confirms retained blank";
+        ENDIF
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL FUNC bool PPAt(robtarget target, PERS wobjdata frame)
+        VAR robtarget actual;
+        VAR num dot;
+        actual := CRobT(\Tool:=Servo\WObj:=frame);
+        dot := actual.rot.q1*target.rot.q1 + actual.rot.q2*target.rot.q2 +
+               actual.rot.q3*target.rot.q3 + actual.rot.q4*target.rot.q4;
+        RETURN Distance(actual.trans,target.trans) <= 0.8 AND Abs(dot) >= 0.999962;
+    ENDFUNC
+
+    LOCAL PROC PPBook()
+        IF ERR_PICKPLACE = -1 THEN
+            BookErrNo ERR_PICKPLACE;
+        ENDIF
+    ENDPROC
+
+    LOCAL PROC PPFail(num code,string message)
+        ppFault := code;
+        ppFaultStep := ppStep;
+        TPWrite message;
+        RAISE ERR_PICKPLACE;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC FaultHandling()
+        IF ppFault = 0 THEN
+            ppFault := FaultUnexpected;
+            ppFaultStep := ppStep;
+        ENDIF
+        PPCommandsOff;
+        TPWrite "PP stopped; inspection and explicit acknowledge required";
+    ENDPROC
+
+    LOCAL PROC PPCommandsOff()
+        SetDO doPPAttach,0;
+        SetDO doPPDetach,0;
+        SetDO doPPRefill,0;
+    ENDPROC
+ENDMODULE

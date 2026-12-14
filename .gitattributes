@@ -1,0 +1,6 @@
+*.modx linguist-language=RAPID
+*.scl -text
+*.log -text
+*.csv -text
+*.zip binary
+*.mp4 binary

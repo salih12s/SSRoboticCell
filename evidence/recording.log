@@ -1,0 +1,38 @@
+2026-12-14T05:28:18 HATA Start check too slow. New WinCC request required. - Start check too slow. New WinCC request required. - satir 168
+2026-12-14T05:28:30 M6 sanal test - ABB MotorsOn Auto - RAPID Stopped
+2026-12-14T05:28:30 M6_WinCC - tek parti. Bos cikis ve ilerleyen simulasyon saati gerekli. Yalniz WinCC BASLAT ile hareket eder.
+2026-12-14T05:28:33 Hazirlik - 90 varsa WinCC RESET. Yalniz 10 durumunda BASLAT.
+2026-12-14T05:28:33 Idle PLC=90 Fault=10 Connected=FALSE Counts=0/0 TotalPLC=0
+2026-12-14T05:28:34 Idle PLC=90 Fault=10 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:28:48 Idle PLC=0 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:28:50 Ready PLC=0 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:28:50 Ready PLC=10 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:29:02 Start accepted - request sample to RAPID 1011 ms
+2026-12-14T05:29:02 Starting PLC=20 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:29:02 Run PLC=20 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:29:03 Run PLC=30 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T05:29:17 WinCC samples=100 opens=1 readRetries=0 maxReadMs=536 PLC=30
+2026-12-14T05:29:26 Run PLC=30 Fault=0 Connected=TRUE Counts=1/0 TotalPLC=0
+2026-12-14T05:29:26 Run PLC=30 Fault=0 Connected=TRUE Counts=1/0 TotalPLC=1
+2026-12-14T05:29:50 Run PLC=30 Fault=0 Connected=TRUE Counts=2/0 TotalPLC=1
+2026-12-14T05:29:51 Run PLC=30 Fault=0 Connected=TRUE Counts=2/0 TotalPLC=2
+2026-12-14T05:30:15 Run PLC=30 Fault=0 Connected=TRUE Counts=3/0 TotalPLC=2
+2026-12-14T05:30:16 Run PLC=30 Fault=0 Connected=TRUE Counts=3/0 TotalPLC=3
+2026-12-14T05:30:39 Run PLC=30 Fault=0 Connected=TRUE Counts=3/1 TotalPLC=3
+2026-12-14T05:30:40 Run PLC=30 Fault=0 Connected=TRUE Counts=3/1 TotalPLC=4
+2026-12-14T05:31:03 Run PLC=30 Fault=0 Connected=TRUE Counts=4/1 TotalPLC=4
+2026-12-14T05:31:04 Run PLC=30 Fault=0 Connected=TRUE Counts=4/1 TotalPLC=5
+2026-12-14T05:31:28 Run PLC=30 Fault=0 Connected=TRUE Counts=5/1 TotalPLC=5
+2026-12-14T05:31:29 Run PLC=30 Fault=0 Connected=TRUE Counts=5/1 TotalPLC=6
+2026-12-14T05:31:53 Run PLC=30 Fault=0 Connected=TRUE Counts=6/1 TotalPLC=6
+2026-12-14T05:31:54 Run PLC=30 Fault=0 Connected=TRUE Counts=6/1 TotalPLC=7
+2026-12-14T05:32:18 Run PLC=30 Fault=0 Connected=TRUE Counts=7/1 TotalPLC=7
+2026-12-14T05:32:19 Run PLC=30 Fault=0 Connected=TRUE Counts=7/1 TotalPLC=8
+2026-12-14T05:32:43 Run PLC=30 Fault=0 Connected=TRUE Counts=7/2 TotalPLC=8
+2026-12-14T05:32:44 Run PLC=30 Fault=0 Connected=TRUE Counts=7/2 TotalPLC=9
+2026-12-14T05:33:08 Run PLC=30 Fault=0 Connected=TRUE Counts=8/2 TotalPLC=9
+2026-12-14T05:33:08 Run PLC=30 Fault=0 Connected=TRUE Counts=8/2 TotalPLC=10
+2026-12-14T05:33:32 Run PLC=30 Fault=0 Connected=TRUE Counts=9/2 TotalPLC=10
+2026-12-14T05:33:33 Run PLC=30 Fault=0 Connected=TRUE Counts=9/2 TotalPLC=11
+2026-12-14T05:33:44 HATA Timeout - Timeout - satir 35
+2026-12-14T05:33:46 Link kapatma Timeout

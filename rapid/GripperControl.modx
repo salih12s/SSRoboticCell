@@ -1,0 +1,188 @@
+MODULE GripperControl
+    ! Virtual gripper. Feedback confirms PoseMover completion.
+    LOCAL CONST num GripTimeout := 3;
+    LOCAL CONST num GripCheckInterval := 0.1;
+    LOCAL CONST num GripOk := 0;
+    LOCAL CONST num GripConflict := 1;
+    LOCAL CONST num GripTimedOut := 2;
+    LOCAL CONST num GripIoError := 3;
+    LOCAL CONST num GripInterrupted := 4;
+    LOCAL CONST num GripCommandFault := 5;
+    LOCAL VAR errnum ERR_GRIPPER := -1;
+
+    ! Nonzero fault inhibits the next command until explicit assessment/reset.
+    PERS num gripperFault := 0;
+    ! Startup: 0 = unknown, 1 = open, 2 = closed, 3 = contradictory.
+    PERS num gripperStartState := 1;
+    ! Test: 0 = not run, 1 = running, 2 = passed, 3 = failed.
+    PERS num gripperTestResult := 0;
+    PERS num gripperTestCycles := 0;
+
+    PROC GripperOpen()
+        GripperMove doGripperOpen,diGripperOpened,diGripperClosed;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    PROC GripperClose()
+        GripperMove doGripperClose,diGripperClosed,diGripperOpened;
+    ERROR
+        RAISE;
+    ENDPROC
+
+    PROC GripperReset()
+        VAR num opened;
+        VAR num closed;
+        GripperBookError;
+        GripperOff;
+        opened := DInput(diGripperOpened);
+        closed := DInput(diGripperClosed);
+        IF opened = 1 AND closed = 1 THEN
+            gripperStartState := 3;
+            GripperFail GripConflict,"Gripper: both feedback inputs are ON";
+        ENDIF
+        gripperStartState := opened + 2 * closed;
+        gripperFault := GripOk;
+    ERROR
+        IF ERRNO <> ERR_GRIPPER THEN
+            gripperFault := GripIoError;
+            GripperOff;
+        ENDIF
+        RAISE;
+    ENDPROC
+
+    PROC GripperCycleTest()
+        ! Select this routine by PP to Routine. It contains no robot-axis moves.
+        gripperTestResult := 1;
+        gripperTestCycles := 0;
+        GripperReset;
+        GripperOpen;
+        FOR cycle FROM 1 TO 5 DO
+            GripperClose;
+            GripperOpen;
+            gripperTestCycles := cycle;
+        ENDFOR
+        gripperTestResult := 2;
+        TPWrite "Gripper cycle test PASS"\Num:=gripperTestCycles;
+    ERROR
+        gripperTestResult := 3;
+        RAISE;
+    ENDPROC
+
+    PROC GripperTimeoutTest()
+        ! Virtual-only fault injection. With the jaws closed, repeat close
+        ! while deliberately waiting for the open feedback (normally OFF).
+        GripperReset;
+        GripperClose;
+        GripperMove doGripperClose,diGripperOpened,diGripperClosed;
+        TPWrite "Gripper timeout test FAIL: no timeout";
+    ERROR
+        IF ERRNO = ERR_GRIPPER AND gripperFault = GripTimedOut THEN
+            IF DOutput(doGripperOpen) = 0 AND DOutput(doGripperClose) = 0 THEN
+                TPWrite "Gripper timeout test PASS: both outputs OFF";
+                RETURN;
+            ENDIF
+        ENDIF
+        RAISE;
+    ENDPROC
+
+    PROC GripperTcpSample()
+        VAR robtarget flange;
+        VAR robtarget tcp;
+        VAR pose flangePose;
+        VAR pose tcpPose;
+        VAR pose measuredOffset;
+        flange := CRobT(\Tool:=tool0\WObj:=wobj0);
+        tcp := CRobT(\Tool:=Servo\WObj:=wobj0);
+        flangePose := [flange.trans,flange.rot];
+        tcpPose := [tcp.trans,tcp.rot];
+        measuredOffset := PoseMult(PoseInv(flangePose),tcpPose);
+        TPWrite "Servo offset XYZ mm: "\Pos:=measuredOffset.trans;
+        TPWrite "Servo offset quaternion: "\Orient:=measuredOffset.rot;
+        TPWrite "Servo TCP in wobj0 mm: "\Pos:=tcp.trans;
+        TPWrite "Servo TCP quaternion: "\Orient:=tcp.rot;
+    ENDPROC
+
+    LOCAL PROC GripperMove(VAR signaldo command,VAR signaldi target,VAR signaldi opposite)
+        VAR clock motionClock;
+        VAR bool waitExpired;
+        VAR num remaining;
+        VAR num sliceTime;
+        VAR num atTarget;
+        VAR num atOpposite;
+
+        GripperBookError;
+        GripperOff;
+        IF gripperFault <> GripOk THEN
+            GripperFail gripperFault,"Gripper fault latched; inspect and reset";
+        ENDIF
+
+        atTarget := DInput(target);
+        atOpposite := DInput(opposite);
+        IF atTarget = 1 AND atOpposite = 1 THEN
+            GripperFail GripConflict,"Gripper: both feedback inputs are ON";
+        ENDIF
+        IF atTarget = 1 THEN
+            RETURN;
+        ENDIF
+
+        ! Both outputs are OFF before raising the requested output.
+        gripperFault := GripInterrupted;
+        ClkReset motionClock;
+        ClkStart motionClock;
+        SetDO command,1;
+        WHILE TRUE DO
+            IF DOutput(doGripperOpen) + DOutput(doGripperClose) <> 1 OR DOutput(command) <> 1 THEN
+                GripperFail GripCommandFault,"Gripper: unexpected command outputs";
+            ENDIF
+            atTarget := DInput(target);
+            atOpposite := DInput(opposite);
+            IF atTarget = 1 AND atOpposite = 1 THEN
+                GripperFail GripConflict,"Gripper: both feedback inputs are ON";
+            ENDIF
+            remaining := GripTimeout - ClkRead(motionClock);
+            IF remaining <= 0 THEN
+                GripperFail GripTimedOut,"Gripper: feedback timeout";
+            ENDIF
+            IF atTarget = 1 THEN
+                ClkStop motionClock;
+                GripperOff;
+                gripperFault := GripOk;
+                RETURN;
+            ENDIF
+
+            ! Short WaitDI intervals keep the conflict and output checks active.
+            sliceTime := GripCheckInterval;
+            IF remaining < sliceTime THEN
+                sliceTime := remaining;
+            ENDIF
+            WaitDI target,1\MaxTime:=sliceTime\TimeFlag:=waitExpired;
+        ENDWHILE
+    ERROR
+        IF ERRNO <> ERR_GRIPPER THEN
+            gripperFault := GripIoError;
+            GripperOff;
+        ENDIF
+        RAISE;
+    ENDPROC
+
+    LOCAL PROC GripperOff()
+        SetDO doGripperOpen,0;
+        SetDO doGripperClose,0;
+    ENDPROC
+
+    LOCAL PROC GripperBookError()
+        IF ERR_GRIPPER = -1 THEN
+            BookErrNo ERR_GRIPPER;
+        ENDIF
+    ENDPROC
+
+    LOCAL PROC GripperFail(num code,string message)
+        gripperFault := code;
+        GripperOff;
+        TPWrite message;
+        RAISE ERR_GRIPPER;
+    ERROR
+        RAISE;
+    ENDPROC
+ENDMODULE

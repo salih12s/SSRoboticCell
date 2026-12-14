@@ -1,0 +1,75 @@
+2026-12-14T04:59:15 Start accepted - request sample to RAPID 405 ms
+2026-12-14T04:59:15 Starting PLC=20 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T04:59:15 Run PLC=20 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T04:59:16 Run PLC=30 Fault=0 Connected=TRUE Counts=0/0 TotalPLC=0
+2026-12-14T04:59:38 Run PLC=30 Fault=0 Connected=TRUE Counts=1/0 TotalPLC=0
+2026-12-14T04:59:39 Run PLC=30 Fault=0 Connected=TRUE Counts=1/0 TotalPLC=1
+2026-12-14T05:00:02 Run PLC=30 Fault=0 Connected=TRUE Counts=2/0 TotalPLC=1
+2026-12-14T05:00:03 Run PLC=30 Fault=0 Connected=TRUE Counts=2/0 TotalPLC=2
+2026-12-14T05:00:26 Run PLC=30 Fault=0 Connected=TRUE Counts=3/0 TotalPLC=2
+2026-12-14T05:00:27 Run PLC=30 Fault=0 Connected=TRUE Counts=3/0 TotalPLC=3
+2026-12-14T05:00:50 Run PLC=30 Fault=0 Connected=TRUE Counts=3/1 TotalPLC=3
+2026-12-14T05:00:51 Run PLC=30 Fault=0 Connected=TRUE Counts=3/1 TotalPLC=4
+2026-12-14T05:01:14 Run PLC=30 Fault=0 Connected=TRUE Counts=4/1 TotalPLC=4
+2026-12-14T05:01:14 Run PLC=30 Fault=0 Connected=TRUE Counts=4/1 TotalPLC=5
+2026-12-14T05:01:38 Run PLC=30 Fault=0 Connected=TRUE Counts=5/1 TotalPLC=5
+2026-12-14T05:01:38 Run PLC=30 Fault=0 Connected=TRUE Counts=5/1 TotalPLC=6
+2026-12-14T05:02:01 Run PLC=30 Fault=0 Connected=TRUE Counts=6/1 TotalPLC=6
+2026-12-14T05:02:02 Run PLC=30 Fault=0 Connected=TRUE Counts=6/1 TotalPLC=7
+2026-12-14T05:02:25 Run PLC=30 Fault=0 Connected=TRUE Counts=7/1 TotalPLC=7
+2026-12-14T05:02:26 Run PLC=30 Fault=0 Connected=TRUE Counts=7/1 TotalPLC=8
+2026-12-14T05:02:49 Run PLC=30 Fault=0 Connected=TRUE Counts=7/2 TotalPLC=8
+2026-12-14T05:02:50 Run PLC=30 Fault=0 Connected=TRUE Counts=7/2 TotalPLC=9
+2026-12-14T05:03:13 Run PLC=30 Fault=0 Connected=TRUE Counts=8/2 TotalPLC=9
+2026-12-14T05:03:14 Run PLC=30 Fault=0 Connected=TRUE Counts=8/2 TotalPLC=10
+2026-12-14T05:03:37 Run PLC=30 Fault=0 Connected=TRUE Counts=9/2 TotalPLC=10
+2026-12-14T05:03:38 Run PLC=30 Fault=0 Connected=TRUE Counts=9/2 TotalPLC=11
+2026-12-14T05:04:01 Run PLC=30 Fault=0 Connected=TRUE Counts=10/2 TotalPLC=11
+2026-12-14T05:04:01 Run PLC=30 Fault=0 Connected=TRUE Counts=10/2 TotalPLC=12
+2026-12-14T05:04:25 Run PLC=30 Fault=0 Connected=TRUE Counts=11/2 TotalPLC=12
+2026-12-14T05:04:25 Run PLC=30 Fault=0 Connected=TRUE Counts=11/2 TotalPLC=13
+2026-12-14T05:04:49 Run PLC=30 Fault=0 Connected=TRUE Counts=12/2 TotalPLC=13
+2026-12-14T05:04:49 Run PLC=30 Fault=0 Connected=TRUE Counts=12/2 TotalPLC=14
+2026-12-14T05:05:03 WinCC samples=1000 opens=1 readRetries=0 maxReadMs=411 PLC=30
+2026-12-14T05:05:13 Run PLC=30 Fault=0 Connected=TRUE Counts=12/3 TotalPLC=14
+2026-12-14T05:05:13 Run PLC=30 Fault=0 Connected=TRUE Counts=12/3 TotalPLC=15
+2026-12-14T05:05:37 Run PLC=30 Fault=0 Connected=TRUE Counts=13/3 TotalPLC=15
+2026-12-14T05:05:37 Run PLC=30 Fault=0 Connected=TRUE Counts=13/3 TotalPLC=16
+2026-12-14T05:06:00 Run PLC=30 Fault=0 Connected=TRUE Counts=14/3 TotalPLC=16
+2026-12-14T05:06:01 Run PLC=30 Fault=0 Connected=TRUE Counts=14/3 TotalPLC=17
+2026-12-14T05:06:25 Run PLC=30 Fault=0 Connected=TRUE Counts=15/3 TotalPLC=17
+2026-12-14T05:06:25 Run PLC=30 Fault=0 Connected=TRUE Counts=15/3 TotalPLC=18
+2026-12-14T05:06:48 Run PLC=30 Fault=0 Connected=TRUE Counts=16/3 TotalPLC=18
+2026-12-14T05:06:49 Run PLC=30 Fault=0 Connected=TRUE Counts=16/3 TotalPLC=19
+2026-12-14T05:07:12 Run PLC=30 Fault=0 Connected=TRUE Counts=17/3 TotalPLC=19
+2026-12-14T05:07:13 Run PLC=30 Fault=0 Connected=TRUE Counts=17/3 TotalPLC=20
+2026-12-14T05:07:36 Run PLC=30 Fault=0 Connected=TRUE Counts=18/3 TotalPLC=20
+2026-12-14T05:07:37 Run PLC=30 Fault=0 Connected=TRUE Counts=18/3 TotalPLC=21
+2026-12-14T05:08:00 Run PLC=30 Fault=0 Connected=TRUE Counts=18/4 TotalPLC=21
+2026-12-14T05:08:00 Run PLC=30 Fault=0 Connected=TRUE Counts=18/4 TotalPLC=22
+2026-12-14T05:08:24 Run PLC=30 Fault=0 Connected=TRUE Counts=19/4 TotalPLC=22
+2026-12-14T05:08:24 Run PLC=30 Fault=0 Connected=TRUE Counts=19/4 TotalPLC=23
+2026-12-14T05:08:47 Run PLC=30 Fault=0 Connected=TRUE Counts=20/4 TotalPLC=23
+2026-12-14T05:08:48 Run PLC=30 Fault=0 Connected=TRUE Counts=20/4 TotalPLC=24
+2026-12-14T05:09:11 Run PLC=30 Fault=0 Connected=TRUE Counts=21/4 TotalPLC=24
+2026-12-14T05:09:11 Run PLC=30 Fault=0 Connected=TRUE Counts=21/4 TotalPLC=25
+2026-12-14T05:09:35 Run PLC=30 Fault=0 Connected=TRUE Counts=22/4 TotalPLC=25
+2026-12-14T05:09:35 Run PLC=30 Fault=0 Connected=TRUE Counts=22/4 TotalPLC=26
+2026-12-14T05:09:58 Run PLC=30 Fault=0 Connected=TRUE Counts=23/4 TotalPLC=26
+2026-12-14T05:09:59 Run PLC=30 Fault=0 Connected=TRUE Counts=23/4 TotalPLC=27
+2026-12-14T05:10:22 Run PLC=30 Fault=0 Connected=TRUE Counts=23/5 TotalPLC=27
+2026-12-14T05:10:22 Run PLC=30 Fault=0 Connected=TRUE Counts=23/5 TotalPLC=28
+2026-12-14T05:10:46 Run PLC=30 Fault=0 Connected=TRUE Counts=24/5 TotalPLC=28
+2026-12-14T05:10:46 Run PLC=30 Fault=0 Connected=TRUE Counts=24/5 TotalPLC=29
+2026-12-14T05:11:09 Source complete 25/5. PLC readback bekleniyor.
+2026-12-14T05:11:09 FinalCounts PLC=30 Fault=0 Connected=TRUE Counts=25/5 TotalPLC=29
+2026-12-14T05:11:10 PLC counts confirmed 25/5
+2026-12-14T05:11:10 Done PLC=30 Fault=0 Connected=TRUE Counts=25/5 TotalPLC=30
+2026-12-14T05:11:10 PLC Done confirmed 25/5. Toplam 30. 60 saniye sonra sayaclar sifirlanacak.
+2026-12-14T05:11:10 Done PLC=40 Fault=0 Connected=TRUE Counts=25/5 TotalPLC=30
+2026-12-14T05:11:35 HATA Timeout - Timeout - satir 35
+2026-12-14T05:14:49 Completed lot recovery - RESET only, start disabled
+2026-12-14T05:14:49 ResetOnly PLC=90 Fault=10 Connected=FALSE Total=30
+2026-12-14T05:14:50 ResetOnly PLC=90 Fault=10 Connected=TRUE Total=0
+2026-12-14T05:15:07 ResetOnly PLC=0 Fault=0 Connected=TRUE Total=0
+2026-12-14T05:15:07 PLC RESET OK

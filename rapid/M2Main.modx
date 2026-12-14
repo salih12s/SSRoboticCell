@@ -1,0 +1,11 @@
+MODULE M2Main
+    PROC main()
+        RunLot30;
+        Stop;
+    ENDPROC
+    PROC CheckGripper10()
+        GripperCycleTest;
+        IF gripperTestResult <> 2 RETURN;
+        GripperCycleTest;
+    ENDPROC
+ENDMODULE

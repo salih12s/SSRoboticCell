@@ -1,0 +1,13 @@
+MODULE PickPlaceTargets
+    PERS wobjdata wobjPick := [FALSE,TRUE,"",[[535,-230,320],[1,0,0,0]],[[0,0,0],[1,0,0,0]]];
+    PERS wobjdata wobjPlace := [FALSE,TRUE,"",[[535,230,320],[1,0,0,0]],[[0,0,0],[1,0,0,0]]];
+
+    CONST robtarget pHome := [[698.489,-51.2579,768.732],[0.5,0,0.8660254,0],[-1,0,-1,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPickApproach := [[0,0,131],[0,0,1,0],[-1,0,-1,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPick := [[0,0,11],[0,0,1,0],[-1,0,-1,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPickRetract := [[0,0,131],[0,0,1,0],[-1,0,-1,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pTransfer := [[535,0,550],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPlaceApproach := [[0,0,131],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPlace := [[0,0,11],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    CONST robtarget pPlaceRetract := [[0,0,131],[0,0,1,0],[0,0,0,0],[9E9,9E9,9E9,9E9,9E9,9E9]];
+ENDMODULE
